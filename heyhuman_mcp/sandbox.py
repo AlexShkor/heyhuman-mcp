@@ -119,11 +119,15 @@ def pick_scenario(task):
     return "generic"
 
 
+NEGATION = re.compile(r"\b(no|not|never|don'?t|do not|without|avoid|avoiding|nor)\b[^.;:!?]{0,25}$")
+
+
 def check_task_rules(task):
-    t = " " + task.lower() + " "
+    t = " " + task.lower().replace("\u2019", "'") + " "
     for rule, rx in TASK_RULES:
-        if re.search(rx, t):
-            return rule
+        for m in re.finditer(rx, t):
+            if not NEGATION.search(t[max(0, m.start() - 40):m.start()]):  # "do not photograph any people" is compliant
+                return rule
     return None
 
 

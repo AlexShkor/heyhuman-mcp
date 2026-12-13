@@ -107,7 +107,8 @@ class TestSandbox(Base):
         for task in ("Take a photo of the shelf, no people in frame", "Record how many people are in line",
                      "Film the street, no faces of bystanders", "Check the drug store on Main for ibuprofen",
                      "Is there graffiti on the storefront?", "Is the gun shop on 3rd open?",
-                     "Photograph the building from the sidewalk", "Is the 200ct ibuprofen in stock? Shelf photo + price."):
+                     "Photograph the building from the sidewalk",
+                     "Show the price tag. Do not photograph any people. Don't film customers or staff.", "Is the 200ct ibuprofen in stock? Shelf photo + price."):
             self.assertIsNone(check_task_rules(task), task)
         self.assertEqual(pick_scenario("Is the bike shop open?"), "street")
         self.assertEqual(pick_scenario("Is oat milk in stock at the store?"), "shelf")
