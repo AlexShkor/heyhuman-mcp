@@ -2,7 +2,12 @@
   "mcpServers": {
     "heyhuman": {
       "command": "python3",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/heyhuman_mcp/server.py"]
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/heyhuman_mcp/server.py"
+      ],
+      "env": {
+        "HEYHUMAN_SRC": "plugin"
+      }
     }
   }
 }

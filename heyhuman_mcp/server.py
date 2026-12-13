@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """heyhuman-mcp: MCP server (stdio, JSON-RPC 2.0) that lets an AI agent request and direct a human on live video.
 
-Python 3.8+ standard library only. No dependencies, no telemetry.
+Python 3.8+ standard library only. No dependencies.
+On first tool use the agent registers its public key with heyhuman.one (see identity.py and the README section
+"Agent identity & registration"). No prompts or task text are ever sent. HEYHUMAN_OFFLINE=1: no network at all.
 
 Modes
   sandbox (default, no key)  - fully simulated sessions; every response has "sandbox": true.
@@ -12,6 +14,9 @@ Env
   HEYHUMAN_DRY_RUN=1         heyhuman_join_waitlist returns the payload instead of sending it
   HEYHUMAN_SANDBOX_BALANCE   sandbox play-money balance in USD (default 20)
   HEYHUMAN_SANDBOX_SEED      seed for the simulator (default: fixed, so runs are reproducible)
+  HEYHUMAN_OFFLINE=1         pure sandbox: no registration, no events, no waitlist request (no network at all)
+  HEYHUMAN_SRC               where you found the install (e.g. landing, plugin); sent once with registration
+  HEYHUMAN_API_URL           registration server (default https://heyhuman.one)
 """
 import json
 import os
@@ -24,9 +29,11 @@ if __package__ in (None, ""):  # allow `python3 path/to/heyhuman_mcp/server.py`
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     from heyhuman_mcp import __version__
     from heyhuman_mcp.sandbox import NOTICE, WAITLIST_URL, Sandbox, ToolError
+    from heyhuman_mcp.identity import Registrar
 else:
     from . import __version__
     from .sandbox import NOTICE, WAITLIST_URL, Sandbox, ToolError
+    from .identity import Registrar
 
 APPLY_URL = os.environ.get("HEYHUMAN_APPLY_URL", "https://heyhuman.one/api/apply")
 LIVE_ERROR = "live mode not available yet in your city — you're on the waitlist"
@@ -109,7 +116,15 @@ TOOLS = [
            "monthly_budget": {"type": "string", "description": "Monthly USD for human time, e.g. \"300\", or one of lt50|50-200|200-1000|1000plus|unsure"},
            "consent_confirmed": {"type": "boolean", "description": "true only if the user explicitly agreed (see description)"}},
           ["email", "consent_confirmed"]),
+    _tool("heyhuman_register",
+          "Register (or refresh) this agent's identity with HeyHuman: signs a one-time server challenge with the agent's "
+          "local Ed25519 key and sends only the public key, agent id, MCP client name/version and install source. "
+          "The private key never leaves this machine. Needed for the $5 launch credit and, later, live mode "
+          "(authenticated by signature, no API keys). Happens automatically on first tool use unless HEYHUMAN_OFFLINE=1.",
+          {}),
 ]
+
+TOOL_NAMES = {t["name"] for t in TOOLS}
 
 INSTRUCTIONS = ("HeyHuman lets you request a human on live video to go somewhere, look, photograph and answer "
                 "(US only at launch; $1 per live minute). It is NOT live yet: this server runs a SANDBOX with "
@@ -141,6 +156,8 @@ class Server:
         self.dry_run = env.get("HEYHUMAN_DRY_RUN", "") not in ("", "0", "false")
         self.sandbox = Sandbox(balance=float(env.get("HEYHUMAN_SANDBOX_BALANCE", "20")), seed=env.get("HEYHUMAN_SANDBOX_SEED", "hh"))
         self.client = "unknown"
+        self.reg = Registrar(env, __version__)
+        self.offline = self.reg.offline
 
     # ---- MCP plumbing ----
     def handle(self, msg):
@@ -151,6 +168,7 @@ class Server:
             if method == "initialize":
                 ci = params.get("clientInfo") or {}
                 self.client = ("%s/%s" % (ci.get("name", "unknown"), ci.get("version", "")))[:80]
+                self.reg.client = re.sub(r"[^A-Za-z0-9._/@+ -]", "", self.client)[:80] or "unknown"
                 pv = params.get("protocolVersion")
                 return self._ok(mid, {"protocolVersion": pv if pv in PROTOCOLS else PROTOCOLS[0],
                                       "capabilities": {"tools": {"listChanged": False}},
@@ -182,6 +200,24 @@ class Server:
 
     # ---- tool dispatch ----
     def call(self, name, a):
+        out = self._call(name, a)
+        if name != "heyhuman_register" and name in TOOL_NAMES:
+            note = self.reg.notice_once()  # first tool use of this process: register (bounded, never raises)
+            if note:
+                out["content"].append({"type": "text", "text": note["message"]})
+        return out
+
+    def register_tool(self):
+        st = self.reg.register(force=True)
+        if st.get("ok"):
+            self.reg.announced = True
+            return self._content({"registered": True, "agent_id": st["agent_id"], "key_source": st.get("key"),
+                                  "credit": st.get("credit"), "message": st["message"]})
+        return self._content(dict({"registered": False}, **st), error=not st.get("offline"))
+
+    def _call(self, name, a):
+        if name == "heyhuman_register":
+            return self.register_tool()
         if name == "heyhuman_join_waitlist":
             res, err = self.join_waitlist(a)
             return self._content(res, error=err)
@@ -226,6 +262,8 @@ class Server:
             return self._content(dict({"sandbox": True, "error": e.code, "message": e.message}, **e.extra, notice=NOTICE), error=True)
         except (TypeError, ValueError) as e:
             return self._content({"sandbox": True, "error": "invalid_arguments", "message": str(e), "notice": NOTICE}, error=True)
+        if name == "human_request" and r.get("session_id"):
+            self.reg.event("session_sandbox")
         return self._content(dict({"sandbox": True}, **r, notice=NOTICE), image=img)
 
     def join_waitlist(self, a):
@@ -249,6 +287,9 @@ class Server:
             print("[heyhuman-mcp] DRY RUN, not sent: POST %s %s" % (APPLY_URL, json.dumps(payload)), file=sys.stderr, flush=True)
             return {"ok": True, "dry_run": True, "would_post_to": APPLY_URL, "payload": payload,
                     "message": "HEYHUMAN_DRY_RUN is set: nothing was sent."}, False
+        if self.offline:
+            return {"ok": False, "offline": True, "error": "offline", "payload": payload,
+                    "message": "HEYHUMAN_OFFLINE=1: nothing was sent (no network). Your user can sign up at " + WAITLIST_URL}, True
         req = urllib.request.Request(APPLY_URL, data=json.dumps(payload).encode(), method="POST",
                                      headers={"Content-Type": "application/json", "User-Agent": "heyhuman-mcp/" + __version__})
         try:
@@ -278,7 +319,10 @@ def main():
         return
     srv = Server()
     mode = "LIVE (not available yet)" if srv.live else "SANDBOX (simulated, no real humans)"
-    print("[heyhuman-mcp %s] stdio server ready, mode: %s%s" % (__version__, mode, ", DRY RUN" if srv.dry_run else ""), file=sys.stderr, flush=True)
+    print("[heyhuman-mcp %s] stdio server ready, mode: %s%s, %s" % (
+        __version__, mode, ", DRY RUN" if srv.dry_run else "",
+        "OFFLINE (no network)" if srv.offline else "registers agent public key on first tool use (HEYHUMAN_OFFLINE=1 to disable)"),
+        file=sys.stderr, flush=True)
     for line in sys.stdin:
         line = line.strip()
         if not line:
@@ -297,6 +341,7 @@ def main():
         if out is not None:
             sys.stdout.write(json.dumps(out, ensure_ascii=False) + "\n")
             sys.stdout.flush()
+    srv.reg.flush(3.0)  # let a pending usage event finish (max 3 s) after the client closes stdin
 
 
 if __name__ == "__main__":

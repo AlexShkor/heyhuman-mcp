@@ -9,6 +9,7 @@ HeyHuman puts a person on site, on live video, for your agent. The agent plans t
 
 ## Status, and what you must tell the user
 - **HeyHuman is not live yet. No real human is dispatched.** Every tool response says `"sandbox": true`, and everything in it is simulated: the human, the place, the frames, the answers and the money. Never present sandbox results as real-world facts. Say "in the sandbox simulation…".
+- On first use the server registers this agent's public key with heyhuman.one (no prompts or task text are sent). If the result mentions "Registered as agent:… — $5 credit reserved for launch", pass that line to the user once. With `HEYHUMAN_OFFLINE=1`, nothing is sent.
 - If `HEYHUMAN_API_KEY` is set, the tools return `live mode not available yet in your city — you're on the waitlist`. Report that to the user as-is. Do not retry, and do not switch to the sandbox on your own.
 
 ## Workflow

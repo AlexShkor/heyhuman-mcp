@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "heyhuman-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "MCP server that lets an AI agent request a human on live video (sandbox now; HeyHuman is not live yet)"
 readme = "README.md"
 license = { text = "MIT" }

@@ -1,18 +1,22 @@
 """End-to-end tests over real stdio JSON-RPC. Run: python3 -m unittest discover -s tests -v
-Never touches the network: live-mode and waitlist tests use HEYHUMAN_DRY_RUN=1 or a dead URL."""
+Never touches the network: HEYHUMAN_OFFLINE=1 here (registration is tested in test_identity.py against a local fake
+registry); live-mode and waitlist tests use HEYHUMAN_DRY_RUN=1 or a dead URL."""
 import json
 import os
 import re
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples"))
 from demo_session import Client  # noqa: E402
 
-DEAD = {"HEYHUMAN_APPLY_URL": "http://127.0.0.1:9/should-not-be-called", "HEYHUMAN_API_KEY": ""}
+DEAD = {"HEYHUMAN_APPLY_URL": "http://127.0.0.1:9/should-not-be-called", "HEYHUMAN_API_KEY": "", "HEYHUMAN_OFFLINE": "1",
+        "HEYHUMAN_API_URL": "http://127.0.0.1:9", "HOME": tempfile.mkdtemp(prefix="hh-test-home-"), "XDG_CONFIG_HOME": "",
+        "AGENT_ID_HOME": ""}
 EXPECTED = {"human_find", "human_request", "human_status", "human_next_event", "human_frame", "human_say", "human_ask",
             "human_capture", "human_end", "human_report", "billing_balance", "billing_topup", "billing_caps",
-            "heyhuman_join_waitlist"}
+            "heyhuman_join_waitlist", "heyhuman_register"}
 
 
 class Base(unittest.TestCase):
@@ -182,6 +186,8 @@ class TestWaitlist(Base):
 
 
 class TestWaitlistNoNetwork(Base):
+    env = dict(DEAD, HEYHUMAN_OFFLINE="")  # registration also hits the dead URL and fails quietly
+
     def test_network_error_is_clean(self):  # dead URL: proves the error path, sends nothing anywhere
         d, _, err = self.call("heyhuman_join_waitlist", email="dev@example.com", consent_confirmed=True)
         self.assertTrue(err)
@@ -214,7 +220,7 @@ class TestWaitlistStub(unittest.TestCase):
 
         srv = http.server.HTTPServer(("127.0.0.1", 0), H)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
-        c = Client({"HEYHUMAN_APPLY_URL": "http://127.0.0.1:%d/api/apply" % srv.server_address[1], "HEYHUMAN_API_KEY": ""})
+        c = Client(dict(DEAD, HEYHUMAN_OFFLINE="", HEYHUMAN_APPLY_URL="http://127.0.0.1:%d/api/apply" % srv.server_address[1]))
         c.init()
         try:
             d, _, err = c.call("heyhuman_join_waitlist", email="ok@example.com", task="t", monthly_budget=75, consent_confirmed=True)
@@ -233,6 +239,13 @@ class TestWaitlistStub(unittest.TestCase):
             c.close()
             srv.shutdown()
             srv.server_close()
+
+
+class TestOfflineWaitlist(Base):
+    def test_offline_sends_nothing(self):
+        d, _, err = self.call("heyhuman_join_waitlist", email="dev@example.com", consent_confirmed=True)
+        self.assertTrue(err)
+        self.assertEqual(d["error"], "offline")
 
 
 class TestBudget(unittest.TestCase):

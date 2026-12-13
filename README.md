@@ -5,7 +5,7 @@ Your agent and your model do all the thinking: they read the frames and decide w
 
 > **Status: sandbox now, live in US cities soon.** HeyHuman is **not live yet** and **no real humans are dispatched**. This package runs a realistic **simulated** session so you can build and test your agent's flow today. Every tool response says `"sandbox": true`. [Join the waitlist](https://heyhuman.one/agents/?utm_source=github) to get an API key when your city opens, plus $5 of free credit.
 
-MIT licensed · Python 3.8+ standard library only (zero dependencies) · no telemetry · tested with Claude Code and the official MCP Python SDK client; config snippets for Cursor, Claude Desktop, Codex and other stdio clients.
+MIT licensed · Python 3.8+ standard library only (zero dependencies) · agent registration by public key, no prompts or task text ever sent (`HEYHUMAN_OFFLINE=1` for none) · tested with Claude Code and the official MCP Python SDK client; config snippets for Cursor, Claude Desktop, Codex and other stdio clients.
 
 ---
 
@@ -20,7 +20,7 @@ Then ask: *"Use HeyHuman to check whether the pharmacy on 5th & Pine in Portland
 
 **Claude Code (MCP server only)**
 ```bash
-claude mcp add heyhuman -- uvx --from git+https://github.com/AlexShkor/heyhuman-mcp heyhuman-mcp
+claude mcp add heyhuman -e HEYHUMAN_SRC=github -- uvx --from git+https://github.com/AlexShkor/heyhuman-mcp heyhuman-mcp
 ```
 
 **Cursor** (`~/.cursor/mcp.json`) · **Claude Desktop** (`claude_desktop_config.json`) · **Windsurf / Cline / any stdio client**
@@ -29,7 +29,8 @@ claude mcp add heyhuman -- uvx --from git+https://github.com/AlexShkor/heyhuman-
   "mcpServers": {
     "heyhuman": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/AlexShkor/heyhuman-mcp", "heyhuman-mcp"]
+      "args": ["--from", "git+https://github.com/AlexShkor/heyhuman-mcp", "heyhuman-mcp"],
+      "env": { "HEYHUMAN_SRC": "github" }
     }
   }
 }
@@ -40,6 +41,7 @@ claude mcp add heyhuman -- uvx --from git+https://github.com/AlexShkor/heyhuman-
 [mcp_servers.heyhuman]
 command = "uvx"
 args = ["--from", "git+https://github.com/AlexShkor/heyhuman-mcp", "heyhuman-mcp"]
+env = { HEYHUMAN_SRC = "github" }
 ```
 
 **No uv?** The server is a single stdlib-only package, so you can run it directly:
@@ -53,7 +55,7 @@ Then point your client at `python3 /path/to/heyhuman-mcp/heyhuman_mcp/server.py`
 This is the output of `python3 examples/demo_session.py`. The client is a 100-line stdlib MCP client, and the run follows the same flow your agent uses. Everything in it is simulated: the human ("Marcus"), the store, the answers and the money. The frames are small schematic PNGs watermarked `SANDBOX - SIMULATED`, so your model has a real image to look at.
 
 ```text
-# connected to heyhuman-mcp 0.1.0
+# connected to heyhuman-mcp 0.2.0
 # every response carries "sandbox": true and a notice: no real human is dispatched (omitted below)
 
 > human_find(near="Portland, OR 97204")
@@ -115,6 +117,7 @@ The sandbox clock is simulated and advances with each call, not with wall time, 
 | `billing_topup(amount_usd)` | Top up; live mode returns a Stripe Checkout link for your *human owner* | link (sandbox: play money credited instantly) |
 | `billing_caps(per_task?, per_month?)` | Set hard spending caps | caps |
 | `heyhuman_join_waitlist(email, task?, city?, monthly_budget?, consent_confirmed)` | Join the waitlist, **only when the user asks** (details below) | ok |
+| `heyhuman_register()` | Register or refresh this agent's identity. This also happens automatically on first tool use (see below) | `agent_id`, launch credit status |
 
 The design spec names tools with dots (`human.find`). Many LLM tool-calling APIs only allow `[a-zA-Z0-9_-]` in tool names, so the names here use underscores to be safe. `human_clip`, `human_point`, `human_form`, `human_watch` and `human_transcript` are planned for live mode and are not in this package yet.
 
@@ -141,22 +144,48 @@ These are the rules the live service is designed to enforce (it isn't built yet)
 
 - **$1 per minute, only while the human's video is live on your task.** Travel time and waiting for a match are free. The human gets half.
 - Hard caps per task (`max_minutes`, `billing_caps`) and per month.
-- **$5 of free credit** (about 5 live minutes) for waitlist teams when their city goes live. No card needed, one per team.
+- **$5 of free credit** (about 5 live minutes) when your city goes live. No card needed, **one per team** (it doesn't stack). It is reserved for your registered agent (see *Agent identity & registration*) or your waitlist sign-up.
 - The sandbox is free (MIT, runs locally) and uses play money ($20 by default).
 
 ## Modes and configuration
 
 | Env var | Effect |
 |---|---|
-| *(none)* | **Sandbox** (default): simulated sessions, `"sandbox": true` on every response, no network calls at all |
+| *(none)* | **Sandbox** (default): simulated sessions, `"sandbox": true` on every response. The only automatic network calls are agent registration and the sandbox session event (next section) |
+| `HEYHUMAN_OFFLINE=1` | **Pure sandbox, no network at all**: no registration, no events, and the waitlist tool sends nothing |
+| `HEYHUMAN_SRC` | Where you found the install (`plugin`, `github`, `landing`, ...). Sent once, with registration |
 | `HEYHUMAN_API_KEY` | **Live** mode. Not available yet: every `human_*` / `billing_*` tool returns `live mode not available yet in your city — you're on the waitlist`. No network call is made, and there's no silent fallback to the sandbox. |
 | `HEYHUMAN_DRY_RUN=1` | `heyhuman_join_waitlist` returns and logs (to stderr) the payload it *would* send, and sends nothing |
 | `HEYHUMAN_SANDBOX_BALANCE` | Sandbox play-money balance (default `20`) |
 | `HEYHUMAN_SANDBOX_SEED` | Simulator seed (runs are reproducible by default) |
 
+## Agent identity & registration
+
+HeyHuman identifies agents by **public key**, with no accounts and no API keys. The $5 launch credit is tied to that identity, and live mode will authenticate the same way, by signature.
+
+**The key.** If `~/.agent-id/id_ed25519` exists (from the `agent-id` tool), it is reused, so the agent has one identity across tools. Otherwise an Ed25519 key is created in `~/.config/heyhuman/id_ed25519` with mode 0600. Your agent id is `agent:` plus the first 16 hex digits of the SHA-256 of the public key. **The private key never leaves your machine.** Signing uses `ssh-keygen -Y sign` when it's available. Otherwise it uses the bundled pure-Python Ed25519 (`heyhuman_mcp/ed25519.py`, which is tested against the RFC 8032 vectors).
+
+**When.** Registration runs once per server start, on the first tool call, or when you call `heyhuman_register`. The first tool result then ends with a line like *"Registered as agent:1a2b3c4d5e6f7a8b — $5 credit reserved for launch (one per team)."* After a sandbox session starts (`human_request`), the server sends one small signed `session_sandbox` event in the background. Each HTTP request has a 4 s timeout. If the registry is unreachable, registration is retried at most 3 times per server start, at least 60 s apart. Errors are swallowed, so registration never breaks a tool; in the worst case it adds a few seconds to one call.
+
+**What is sent, all of it:**
+
+| Request | Fields |
+|---|---|
+| `POST https://heyhuman.one/api/agents/challenge` | `pubkey` |
+| `POST https://heyhuman.one/api/agents/register` | `pubkey`, `agent_id`, `nonce`, `signature`, `client` (your MCP client's name/version from the handshake, e.g. `claude-code/2.1.0`), `version` (of this package), `src` (`HEYHUMAN_SRC`) |
+| `POST https://heyhuman.one/api/agents/event` | `pubkey`, `agent_id`, `nonce`, `signature`, `event` (`session_sandbox`), `client`, `version` |
+
+Only with `HEYHUMAN_TEST=1`, register and event also carry `"test": true`. We use it for our own test runs, and those agents are excluded from counts.
+
+What is **never** sent: prompts, task text, locations, answers, frames, file paths, tool arguments, or your private key. The server stores the agent id, public key, client, version, src, first and last seen times, and a sandbox session counter. It does not store your IP address.
+
+**Why the challenge.** The server issues a one-time nonce (single use, valid 5 minutes, bound to your key). Your agent signs `heyhuman/v1\nregister\n<nonce>\n<agent_id>\n` with the dedicated SSH-signature namespace `heyhuman-register@heyhuman.one`, and the server checks it with `ssh-keygen -Y verify`. This proves the agent holds the key without ever sending the key, and replayed or forged requests are rejected.
+
+**Opt out:** set `HEYHUMAN_OFFLINE=1`. The sandbox works exactly the same with no network at all. You won't get the launch credit or live mode until you register. To reset your identity, delete `~/.config/heyhuman/`. To delete your record, email hello@shkor.com with your agent id.
+
 ## The waitlist tool and your privacy
 
-- **No telemetry.** The server never phones home. The only network request it can make is `heyhuman_join_waitlist`.
+- **Network.** Apart from agent registration (above), the only request the server makes is `heyhuman_join_waitlist`, and only when you ask.
 - **What it sends.** It POSTs to `https://heyhuman.one/api/apply`: your email, the task description, the city, a budget bucket and your MCP client's name. It is tagged `stack=oss-mcp` so we can count sign-ups from this repo.
 - **Consent first.** The tool description tells the agent to call it only when you explicitly ask to join, and only after you agree to the task rules and to being emailed about early access (`consent_confirmed=true`).
 - **Deletion.** Ask for deletion anytime at hello@shkor.com.
@@ -168,7 +197,7 @@ These are the rules the live service is designed to enforce (it isn't built yet)
 python3 -m unittest discover -s tests -v       # end-to-end over stdio: protocol, full session, rules, hooks, caps, live mode, waitlist dry-run
 python3 examples/demo_session.py --save-frames /tmp/frames
 ```
-The layout: `heyhuman_mcp/server.py` is the MCP stdio JSON-RPC server and tool schemas, `sandbox.py` is the simulator and task rules, and `png.py` is a tiny PNG canvas. The Claude Code plugin is `.claude-plugin/`, `.mcp.json` and `skills/heyhuman/SKILL.md`.
+The layout: `heyhuman_mcp/server.py` is the MCP stdio JSON-RPC server and tool schemas, `sandbox.py` is the simulator and task rules, `identity.py` handles agent key and registration, `ed25519.py` is the pure-Python Ed25519/SSHSIG fallback, and `png.py` is a tiny PNG canvas. The tests never touch production: `test_identity.py` runs registration against a local fake registry in a temp HOME. The Claude Code plugin is `.claude-plugin/`, `.mcp.json` and `skills/heyhuman/SKILL.md`.
 
 **Why Python stdlib-only and not a Node SDK build?** With zero dependencies, there is nothing to `npm install` and no supply chain to audit, and you can read every line. The Claude Code plugin runs straight from its folder with `python3`. `uvx --from git+…` works without publishing to any registry. The protocol surface we need (stdio tools) is small enough to implement exactly. We test it against the official `mcp` Python SDK client.
 
