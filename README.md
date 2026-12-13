@@ -13,14 +13,14 @@ MIT licensed · Python 3.8+ standard library only (zero dependencies) · no tele
 
 **Claude Code (plugin: MCP server + skill)**
 ```bash
-claude plugin marketplace add heyhuman-one/heyhuman-mcp
+claude plugin marketplace add AlexShkor/heyhuman-mcp
 claude plugin install heyhuman@heyhuman
 ```
 Then ask: *"Use HeyHuman to check whether the pharmacy on 5th & Pine in Portland has 200ct ibuprofen in stock."* The run happens in the sandbox.
 
 **Claude Code (MCP server only)**
 ```bash
-claude mcp add heyhuman -- uvx --from git+https://github.com/heyhuman-one/heyhuman-mcp heyhuman-mcp
+claude mcp add heyhuman -- uvx --from git+https://github.com/AlexShkor/heyhuman-mcp heyhuman-mcp
 ```
 
 **Cursor** (`~/.cursor/mcp.json`) · **Claude Desktop** (`claude_desktop_config.json`) · **Windsurf / Cline / any stdio client**
@@ -29,7 +29,7 @@ claude mcp add heyhuman -- uvx --from git+https://github.com/heyhuman-one/heyhum
   "mcpServers": {
     "heyhuman": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/heyhuman-one/heyhuman-mcp", "heyhuman-mcp"]
+      "args": ["--from", "git+https://github.com/AlexShkor/heyhuman-mcp", "heyhuman-mcp"]
     }
   }
 }
@@ -39,12 +39,12 @@ claude mcp add heyhuman -- uvx --from git+https://github.com/heyhuman-one/heyhum
 ```toml
 [mcp_servers.heyhuman]
 command = "uvx"
-args = ["--from", "git+https://github.com/heyhuman-one/heyhuman-mcp", "heyhuman-mcp"]
+args = ["--from", "git+https://github.com/AlexShkor/heyhuman-mcp", "heyhuman-mcp"]
 ```
 
 **No uv?** The server is a single stdlib-only package, so you can run it directly:
 ```bash
-git clone https://github.com/heyhuman-one/heyhuman-mcp && python3 heyhuman-mcp/heyhuman_mcp/server.py   # stdio
+git clone https://github.com/AlexShkor/heyhuman-mcp && python3 heyhuman-mcp/heyhuman_mcp/server.py   # stdio
 ```
 Then point your client at `python3 /path/to/heyhuman-mcp/heyhuman_mcp/server.py`. On Windows, use `python` instead of `python3`.
 

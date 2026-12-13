@@ -16,7 +16,7 @@ classifiers = ["License :: OSI Approved :: MIT License", "Programming Language :
 
 [project.urls]
 Homepage = "https://heyhuman.one/agents/?utm_source=github"
-Source = "https://github.com/heyhuman-one/heyhuman-mcp"
+Source = "https://github.com/AlexShkor/heyhuman-mcp"
 
 [project.scripts]
 heyhuman-mcp = "heyhuman_mcp.server:main"
