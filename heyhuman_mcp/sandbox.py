@@ -173,6 +173,11 @@ def draw_frame(scenario, scene_kind, label, t_s):
         c.rect(0, 130, 320, 4, (230, 230, 230))
         if scenario == "shelf":
             c.text(18, 18, "PHARMACY", (255, 255, 255), scale=2, bg=(200, 30, 30))
+        elif scenario == "street":
+            c.text(176, 16, "CAFE", (255, 255, 255), scale=2, bg=(120, 60, 30))
+            c.text(180, 60, "OPEN", (255, 80, 160), scale=2, bg=(20, 20, 20))
+            for i in range(4):
+                c.rect(250 + i * 12, 100, 8, 24, (120, 120, 130))
     c.text(4, 168, "SANDBOX - SIMULATED", (255, 196, 0), scale=1, bg=(0, 0, 0))
     mm, ss = divmod(int(t_s), 60)
     c.text(250, 168, "T+%02d:%02d" % (mm, ss), (255, 255, 255), scale=1, bg=(0, 0, 0))
@@ -468,8 +473,9 @@ def _answer(question, schema, facts, text):
         if "price" in q and facts.get("price"):
             return float(facts["price"].strip("$"))
         return facts.get("count") or 1
-    if "price" in q and facts.get("price"):
+    # free text: a short field answer only for single-topic questions, otherwise the human's full sentence
+    if facts.get("price") and re.fullmatch(r"\W*(what( is|'s)? the )?price\W*", q):
         return facts["price"]
-    if re.search(r"\b(how many|count|number of)\b", q):
+    if re.fullmatch(r"\W*(how many|count|number of)\b[^,;]*", q) and " and " not in q and "open" not in q:
         return str(facts.get("count"))
     return text
