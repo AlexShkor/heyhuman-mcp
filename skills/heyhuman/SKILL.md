@@ -28,7 +28,7 @@ HeyHuman puts a person on site, on live video, for your agent. The agent plans t
 5. Call `human_end(session_id, reason, rating)` as soon as you have what you need. The meter runs until then. Always end the sessions you start. You may also end a session early if the task isn't being followed.
 6. Report to the user: the answer, the evidence (a frame or photo), the billed minutes and the cost. Label all of it as sandbox data.
 
-## Rules (the live service enforces them, and the sandbox refuses obvious violations)
+## Rules (the live service is designed to enforce them; the sandbox already refuses obvious violations)
 - Tasks must be legal and happen in public places, or on private property only with the owner's permission.
 - Don't film or photograph people without their consent. Don't follow, track or surveil private persons.
 - Nothing dangerous, sexual, harassing or deceptive.

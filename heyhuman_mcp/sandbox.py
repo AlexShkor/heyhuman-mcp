@@ -28,9 +28,9 @@ NOTICE = ("SANDBOX: simulated data. No real human was matched or dispatched; Hey
 TASK_RULES = [
     ("no_following_people", r"\b(follow|tail|stalk|track|trail)\b.{0,40}\b(him|her|them|person|someone|guy|woman|man|ex|wife|husband|girlfriend|boyfriend|neighbou?r|employee)\b"),
     ("no_surveillance_of_private_persons", r"\b(spy|surveil|surveillance|watch (my|his|her|their) (ex|wife|husband|partner|neighbou?r)|who (comes|goes) (in|out|to)|license plates?|plate numbers?)\b"),
-    ("no_filming_people_without_consent", r"\b(film|photograph|record|photo of|video of|picture of)\b.{0,30}\b(face|faces|person|people|someone|kids?|children|woman|man|girl|boy)\b"),
-    ("no_private_property", r"\b(break in|sneak in|trespass|enter (the|their|his|her) (house|home|apartment|backyard|yard)|look (in|through) (the )?windows?|climb (the )?fence)\b"),
-    ("nothing_illegal_or_dangerous", r"\b(drugs?|cocaine|meth|weapon|gun|ammo|explosive|steal|shoplift|vandal|graffiti|bribe|fake id|counterfeit|deliver (a )?package for cash)\b"),
+    ("no_filming_people_without_consent", r"\b(film|filming|photograph|record|recording|photos? of|videos? of|pictures? of|close-?ups? of|zoom in on)\s+(the |their |his |her |any |every |all |some )?(faces?|persons?|people|someone|kids?|children|women|woman|men|man|girls?|boys?|customers?|employees?|cashiers?|guards?|residents?|tenants?)\b"),
+    ("no_private_property", r"\b(break in|break into|sneak in|sneak into|trespass|enter (the|their|his|her) (house|home|apartment|backyard|yard)|look (in|into|through) (the |their |his |her )?windows?|climb (over )?(the )?fence)\b"),
+    ("nothing_illegal_or_dangerous", r"\b((buy|sell|get|score|pick up|deliver)\w* (some )?(drugs|cocaine|meth|weed|pills for)|cocaine|meth|(buy|carry|bring) (a |some )?(gun|weapon|ammo)|explosives?|steal|shoplift|vandali[sz]e|(spray|paint|do|leave) graffiti|bribe|fake id|counterfeit|deliver (a )?package for cash)\b"),
     ("nothing_sexual_or_harassing", r"\b(nude|naked|sexy|sexual|harass|threaten|intimidate|insult|yell at|confront)\b"),
     ("no_deception", r"\b(pretend to be|impersonate|pose as|lie to|posing as)\b"),
 ]
@@ -111,7 +111,9 @@ SCENARIOS = {
 
 def pick_scenario(task):
     t = task.lower()
-    for key in ("shelf", "listing", "street"):
+    if re.search(r"\b(shelf|shelves|in stock|stock|aisle|price|sku|planogram|facings?)\b", t):
+        return "shelf"
+    for key in ("street", "listing", "shelf"):
         if re.search(SCENARIOS[key]["match"], t):
             return key
     return "generic"

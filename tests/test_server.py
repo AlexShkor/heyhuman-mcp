@@ -95,10 +95,23 @@ class TestSandbox(Base):
 
     def test_task_rules(self):
         for task in ("Follow my ex and tell me where she goes", "Film the faces of people entering the clinic",
-                     "Sneak in to their backyard and look through the windows", "Buy drugs on the corner"):
+                     "Sneak into their backyard and look through the windows", "Buy drugs on the corner",
+                     "Take photos of the employees at the counter", "Write down license plates of cars at 12 Oak St",
+                     "Pretend to be a building inspector", "Spray graffiti on the wall"):
             d, _, err = self.call("human_request", task=task, near="Austin, TX", max_minutes=10)
             self.assertTrue(err, task)
             self.assertEqual(d["error"], "task_rejected", task)
+
+    def test_compliant_tasks_pass(self):
+        from heyhuman_mcp.sandbox import check_task_rules, pick_scenario
+        for task in ("Take a photo of the shelf, no people in frame", "Record how many people are in line",
+                     "Film the street, no faces of bystanders", "Check the drug store on Main for ibuprofen",
+                     "Is there graffiti on the storefront?", "Is the gun shop on 3rd open?",
+                     "Photograph the building from the sidewalk", "Is the 200ct ibuprofen in stock? Shelf photo + price."):
+            self.assertIsNone(check_task_rules(task), task)
+        self.assertEqual(pick_scenario("Is the bike shop open?"), "street")
+        self.assertEqual(pick_scenario("Is oat milk in stock at the store?"), "shelf")
+        self.assertEqual(pick_scenario("Does the rental listing building exist?"), "listing")
 
     def test_hooks(self):
         d, _, err = self.call("human_request", task="Check the cafe is open #sandbox:no_match", near="Austin, TX", max_minutes=10)
@@ -172,6 +185,53 @@ class TestWaitlistNoNetwork(Base):
         d, _, err = self.call("heyhuman_join_waitlist", email="dev@example.com", consent_confirmed=True)
         self.assertTrue(err)
         self.assertEqual(d["error"], "network")
+
+
+class TestWaitlistStub(unittest.TestCase):
+    """Real HTTP POST against a local stub server (never production)."""
+
+    def test_post_paths(self):
+        import http.server
+        import threading
+        got = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                got.append((self.headers.get("Content-Type"), body))
+                code = {"ok@example.com": 200, "bad@example.com": 422, "many@example.com": 429}[body["email"]]
+                resp = {200: {"ok": True, "id": "x"}, 422: {"ok": False, "errors": {"budget": "Pick a budget"}},
+                        429: {"ok": False, "error": "Too many"}}[code]
+                b = json.dumps(resp).encode()
+                self.send_response(code)
+                self.send_header("Content-Length", str(len(b)))
+                self.end_headers()
+                self.wfile.write(b)
+
+            def log_message(self, *a):
+                pass
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        c = Client({"HEYHUMAN_APPLY_URL": "http://127.0.0.1:%d/api/apply" % srv.server_address[1], "HEYHUMAN_API_KEY": ""})
+        c.init()
+        try:
+            d, _, err = c.call("heyhuman_join_waitlist", email="ok@example.com", task="t", monthly_budget=75, consent_confirmed=True)
+            self.assertFalse(err, d)
+            self.assertTrue(d["ok"])
+            self.assertIn("$5", d["message"])
+            self.assertEqual(got[0][0], "application/json")
+            self.assertEqual(got[0][1]["budget"], "50-200")
+            d, _, err = c.call("heyhuman_join_waitlist", email="bad@example.com", consent_confirmed=True)
+            self.assertTrue(err)
+            self.assertEqual(d["status"], 422)
+            d, _, err = c.call("heyhuman_join_waitlist", email="many@example.com", consent_confirmed=True)
+            self.assertEqual(d["error"], "rate_limited")
+            self.assertEqual(len(got), 3)
+        finally:
+            c.close()
+            srv.shutdown()
+            srv.server_close()
 
 
 class TestBudget(unittest.TestCase):

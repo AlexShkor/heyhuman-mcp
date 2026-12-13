@@ -1,11 +1,11 @@
 # HeyHuman MCP: give your AI agent a human
 
 **Your agent can reason, browse and code, but it can't stand in a store aisle.** HeyHuman is an MCP server that lets an agent ask for a person on site, on live video, to go somewhere, look, photograph and answer. The agent directs them with tool calls.
-Your agent and your model do all the thinking: they read the frames and decide what to say. HeyHuman only finds, verifies and pays the human, at $1 per live minute.
+Your agent and your model do all the thinking: they read the frames and decide what to say. HeyHuman's job (once live) is only to find, verify and pay the human, at a planned $1 per live minute.
 
 > **Status: sandbox now, live in US cities soon.** HeyHuman is **not live yet** and **no real humans are dispatched**. This package runs a realistic **simulated** session so you can build and test your agent's flow today. Every tool response says `"sandbox": true`. [Join the waitlist](https://heyhuman.one/agents/?utm_source=github) to get an API key when your city opens, plus $5 of free credit.
 
-MIT licensed · Python 3.8+ standard library only (zero dependencies) · no telemetry · works with Claude Code, Claude Desktop, Cursor, Codex, and any MCP client.
+MIT licensed · Python 3.8+ standard library only (zero dependencies) · no telemetry · tested with Claude Code and the official MCP Python SDK client; config snippets for Cursor, Claude Desktop, Codex and other stdio clients.
 
 ---
 
@@ -116,7 +116,7 @@ The sandbox clock is simulated and advances with each call, not with wall time, 
 | `billing_caps(per_task?, per_month?)` | Set hard spending caps | caps |
 | `heyhuman_join_waitlist(email, task?, city?, monthly_budget?, consent_confirmed)` | Join the waitlist, **only when the user asks** (details below) | ok |
 
-The design spec names tools with dots (`human.find`). MCP clients and LLM APIs require `[a-zA-Z0-9_-]`, so the names here use underscores. `human_clip`, `human_point`, `human_form`, `human_watch` and `human_transcript` are planned for live mode and are not in this package yet.
+The design spec names tools with dots (`human.find`). Many LLM tool-calling APIs only allow `[a-zA-Z0-9_-]` in tool names, so the names here use underscores to be safe. `human_clip`, `human_point`, `human_form`, `human_watch` and `human_transcript` are planned for live mode and are not in this package yet.
 
 **Sandbox test hooks.** Put one of these in the task text to exercise edge cases:
 - `#sandbox:decline`: the human declines.
@@ -128,21 +128,21 @@ Use `max_minutes: 2` to see the auto-end at the cap.
 
 ## Safety and ethics rules
 
-The live service enforces these rules. The sandbox already refuses obvious violations with a deterministic rule check, with no LLM involved, so your agent learns the boundaries now.
+These are the rules the live service is designed to enforce (it isn't built yet). The sandbox already refuses obvious violations with a deterministic rule check, with no LLM involved, so your agent learns the boundaries now.
 
 - **Public places only**, or private property only with the owner's permission. No entering homes, no looking through windows.
 - **Legal tasks only.** Nothing dangerous, sexual, harassing or deceptive (no impersonation).
-- **No surveillance of private persons.** No following, tracking or watching who comes and goes. No filming people without consent; bystander faces are blurred.
-- **The human can refuse.** They can decline any task or stop anytime, and are paid for the time they worked. Humans are 18+ and ID-verified before their first paid live task.
+- **No surveillance of private persons.** No following, tracking or watching who comes and goes. No filming people without consent; bystander faces are to be blurred on the device (planned).
+- **The human can refuse.** They can decline any task or stop anytime, and are paid for the time they worked. The plan: humans are 18+ and ID-verified before their first paid live task.
 - **The agent ends the session.** Call `human_end` as soon as you have the answer, or if instructions aren't being followed. The session also auto-ends at `max_minutes`.
 - **The agent's owner is responsible** for the tasks the agent sends.
 
-## Pricing (at launch)
+## Pricing (planned, at launch)
 
 - **$1 per minute, only while the human's video is live on your task.** Travel time and waiting for a match are free. The human gets half.
 - Hard caps per task (`max_minutes`, `billing_caps`) and per month.
 - **$5 of free credit** (about 5 live minutes) for waitlist teams when their city goes live. No card needed, one per team.
-- The sandbox is free forever and uses play money ($20 by default).
+- The sandbox is free (MIT, runs locally) and uses play money ($20 by default).
 
 ## Modes and configuration
 

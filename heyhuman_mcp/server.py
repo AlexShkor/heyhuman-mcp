@@ -80,7 +80,7 @@ TOOLS = [
           {"session_id": SID, "question": {"type": "string"},
            "answer_schema": {"type": "object", "description": "JSON Schema of the expected answer"}},
           ["session_id", "question"]),
-    _tool("human_capture", "Ask the human for a still photo or document scan. Bystander faces are blurred.",
+    _tool("human_capture", "Ask the human for a still photo or document scan. (Live mode plans on-device blurring of bystander faces.)",
           {"session_id": SID, "kind": {"type": "string", "enum": ["photo", "document"], "default": "photo"},
            "note": {"type": "string", "description": "What to capture"}}, ["session_id"]),
     _tool("human_end", "End the session now (task done, or instructions are not being followed). Billing stops; "
