@@ -1,0 +1,14 @@
+{
+  "name": "heyhuman",
+  "owner": { "name": "HeyHuman (Shkor Labs LLC)", "email": "hello@shkor.com" },
+  "metadata": { "description": "HeyHuman: give your AI agent a human (sandbox now, live in US cities soon)" },
+  "plugins": [
+    {
+      "name": "heyhuman",
+      "source": "./",
+      "description": "MCP server + skill: request a human on live video. Sandbox now (simulated, no real humans dispatched).",
+      "version": "0.1.0",
+      "license": "MIT"
+    }
+  ]
+}

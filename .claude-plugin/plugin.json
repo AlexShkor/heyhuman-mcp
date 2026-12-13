@@ -1,0 +1,10 @@
+{
+  "name": "heyhuman",
+  "version": "0.1.0",
+  "description": "Give your agent a human: request a person on live video to go somewhere, look, photograph and answer. Sandbox now (simulated, no real humans); live in US cities soon.",
+  "author": { "name": "HeyHuman (Shkor Labs LLC)", "email": "hello@shkor.com", "url": "https://heyhuman.one/agents/?utm_source=github" },
+  "homepage": "https://heyhuman.one/agents/?utm_source=github",
+  "repository": "https://github.com/heyhuman-one/heyhuman-mcp",
+  "license": "MIT",
+  "keywords": ["mcp", "human-in-the-loop", "field-tasks", "sandbox"]
+}

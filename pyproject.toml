@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "heyhuman-mcp"
+version = "0.1.0"
+description = "MCP server that lets an AI agent request a human on live video (sandbox now; HeyHuman is not live yet)"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "HeyHuman (Shkor Labs LLC)", email = "hello@shkor.com" }]
+requires-python = ">=3.8"
+dependencies = []
+keywords = ["mcp", "model-context-protocol", "ai-agents", "claude", "human-in-the-loop"]
+classifiers = ["License :: OSI Approved :: MIT License", "Programming Language :: Python :: 3", "Development Status :: 3 - Alpha"]
+
+[project.urls]
+Homepage = "https://heyhuman.one/agents/?utm_source=github"
+Source = "https://github.com/heyhuman-one/heyhuman-mcp"
+
+[project.scripts]
+heyhuman-mcp = "heyhuman_mcp.server:main"
+
+[tool.setuptools]
+packages = ["heyhuman_mcp"]
